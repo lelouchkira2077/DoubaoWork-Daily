@@ -29,6 +29,9 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
     env:
       TZ: Asia/Shanghai
     steps:
@@ -78,3 +81,9 @@ jobs:
         with:
           path: doubaowork_state.json
           key: doubaowork-state-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Reset 60-day inactivity timer
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow enable daily.yml
