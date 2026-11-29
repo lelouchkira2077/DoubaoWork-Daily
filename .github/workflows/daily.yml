@@ -14,8 +14,9 @@ on:
           - query
           - claim
   # 定时默认关闭；确认账号可用后取消下面两行注释
-  # schedule:
-  #   - cron: "15 1 * * *"
+  schedule:
+    - cron: "15 8 * * *"
+      timezone: 'Asia/Shanghai'
 
 permissions:
   contents: read
