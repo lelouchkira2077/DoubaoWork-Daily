@@ -1,53 +1,5 @@
-name: 🫘 Doubao Work Daily
-
-run-name: "Doubao Work ${{ inputs.mode || (github.event_name == 'schedule' && 'schedule-claim') || 'query' }}"
-
-on:
-  workflow_dispatch:
-    inputs:
-      mode:
-        description: "query = 只讀核驗；claim = 明確提交一次簽到"
-        required: true
-        default: query
-        type: choice
-        options:
-          - query
-          - claim
-  schedule:
-    # GitHub Actions 僅使用 UTC 時間：UTC 00:15 = 北京/台北時間 (UTC+8) 08:15
-    - cron: "15 0 * * *"
-
-permissions:
-  contents: read
-
-concurrency:
-  group: doubaowork-daily-${{ github.repository }}
-  cancel-in-progress: false
-
-jobs:
-  run:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      actions: write
-    env:
-      TZ: Asia/Shanghai
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Restore Doubao Work check-in ledger
-        uses: actions/cache/restore@v4
-        with:
-          path: doubaowork_state.json
-          key: doubaowork-state-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            doubaowork-state-
-      - run: pip install requests
-      - name: Query only (manual query mode)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'query' }}
+- name: Query only (default & schedule)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'query' }}
         env:
           DOUBAOWORK_COOKIES: ${{ secrets.DOUBAOWORK_COOKIES }}
           DOUBAOWORK_COOKIE: ${{ secrets.DOUBAOWORK_COOKIE }}
@@ -60,8 +12,8 @@ jobs:
           BARK_URL: ${{ secrets.BARK_URL }}
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
         run: python doubaowork_daily.py --query
-      - name: Claim check-in (schedule or manual claim)
-        if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'claim') }}
+      - name: Claim once (explicit dispatch only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'claim' }}
         env:
           DOUBAOWORK_COOKIES: ${{ secrets.DOUBAOWORK_COOKIES }}
           DOUBAOWORK_COOKIE: ${{ secrets.DOUBAOWORK_COOKIE }}
@@ -75,14 +27,8 @@ jobs:
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
         run: python doubaowork_daily.py
       - name: Save Doubao Work check-in ledger
-        if: ${{ always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'claim')) && hashFiles('doubaowork_state.json') != '' }}
+        if: ${{ always() && hashFiles('doubaowork_state.json') != '' }}
         uses: actions/cache/save@v4
         with:
           path: doubaowork_state.json
           key: doubaowork-state-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Reset 60-day inactivity timer
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: gh workflow enable daily.yml
